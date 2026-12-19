@@ -59,7 +59,6 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
     private String fg = "";
     private long lastQuery;
     private boolean screenOn = true;
-    private boolean fgDirty = true;
     private int W, H, slot;
     private float density = 1f;
 
@@ -68,12 +67,10 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
         @Override
         public void run() {
             if (!running || !screenOn || !Store.wlOn(FloatService.this) || Store.edit(FloatService.this)) return;
-            if (hasUsage(FloatService.this)) {
-                String f = foreground();
-                if (f != null && !f.equals(fg)) {
-                    fg = f;
-                    sync();
-                }
+            String next = foreground();
+            if (!fg.equals(next)) {
+                fg = next;
+                sync();
             }
             h.postDelayed(this, 1000);
         }
@@ -89,10 +86,7 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
         @Override
         public void onReceive(Context c, Intent i) {
             screenOn = Intent.ACTION_SCREEN_ON.equals(i.getAction());
-            if (screenOn) {
-                fgDirty = true;
-                schedule();
-            }
+            if (screenOn) schedule();
             updatePoll();
         }
     };
@@ -181,7 +175,6 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
     public void onSharedPreferenceChanged(SharedPreferences p, String key) {
         if ("edit".equals(key)) startFg();
         if ("edit".equals(key) || "wlOn".equals(key)) {
-            fgDirty = true;
             updatePoll();
         }
         schedule();
@@ -207,12 +200,8 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
         boolean land = Store.land(m), large = Store.large(m);
         boolean edit = Store.edit(this);
         boolean wlOn = Store.wlOn(this);
-        if (!edit && wlOn && fgDirty && hasUsage(this)) {
-            fgDirty = false;
-            String f = foreground();
-            if (f != null) fg = f;
-        }
-        boolean allowed = edit || !wlOn || Store.wl(this).contains(fg);
+        if (!edit && wlOn && !hasUsage(this)) fg = forgetForeground();
+        boolean allowed = edit || !wlOn || (!fg.isEmpty() && Store.wl(this).contains(fg));
 
         List<Store.Item> items = Store.items(this);
         Set<String> keep = new HashSet<>();
@@ -353,20 +342,33 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
 
     // ---- foreground app detection (for the whitelist) ----
 
+    private String forgetForeground() {
+        lastQuery = 0;
+        return "";
+    }
+
     @SuppressWarnings("deprecation")
     private String foreground() {
         UsageStatsManager u = getSystemService(UsageStatsManager.class);
-        if (u == null) return null;
+        if (u == null || !hasUsage(this)) return forgetForeground();
         long now = System.currentTimeMillis();
-        UsageEvents ev = u.queryEvents(Math.max(lastQuery, now - 86400000L), now);
+        long start = Math.max(lastQuery, now - 86400000L);
+        if (start >= now) start = now - 86400000L;
+        UsageEvents ev;
+        try {
+            ev = u.queryEvents(start, now);
+        } catch (SecurityException denied) {
+            return forgetForeground();
+        }
+        if (ev == null) return forgetForeground();
+        // Only an uninterrupted incremental query can reuse the previous package.
+        String r = start == lastQuery ? fg : "";
         lastQuery = now - 3000;
         UsageEvents.Event e = new UsageEvents.Event();
-        String r = null;
-        while (ev != null && ev.hasNextEvent()) {
-            ev.getNextEvent(e);
+        while (ev.getNextEvent(e)) {
             if (e.getEventType() == UsageEvents.Event.MOVE_TO_FOREGROUND) r = e.getPackageName();
         }
-        return r;
+        return r == null ? "" : r;
     }
 
     @SuppressWarnings("deprecation")
