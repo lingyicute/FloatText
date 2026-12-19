@@ -325,13 +325,18 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
                     } catch (Exception ignored) {
                     }
                     break;
-                case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
                     if (!down) break;
                     down = false;
-                    if (W > 0 && H > 0) {
+                    schedule();
+                    break;
+                case MotionEvent.ACTION_UP:
+                    if (!down) break;
+                    down = false;
+                    if (W > 0 && H > 0 && (lp.x != sx || lp.y != sy)) {
                         Store.savePos(FloatService.this, id, slot, lp.x / (float) W, lp.y / (float) H);
                     }
+                    schedule();
                     break;
                 default:
                     break;
