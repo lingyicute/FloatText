@@ -59,6 +59,7 @@ public class MainActivity extends Activity {
     private boolean started;
     private boolean selfEdit;
     private boolean pickingApps;
+    private static final int ENABLE_OVERLAY = 2;
 
     @Override
     protected void onCreate(Bundle s) {
@@ -181,7 +182,7 @@ public class MainActivity extends Activity {
             if (on) {
                 if (!Settings.canDrawOverlays(this)) {
                     Toast.makeText(this, R.string.need_overlay, Toast.LENGTH_SHORT).show();
-                    openOverlaySettings();
+                    openOverlaySettings(ENABLE_OVERLAY);
                     root.post(this::render);
                     return;
                 }
@@ -478,7 +479,24 @@ public class MainActivity extends Activity {
     }
 
     private void openOverlaySettings() {
-        startSafe(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
+        openOverlaySettings(-1);
+    }
+
+    private void openOverlaySettings(int requestCode) {
+        Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()));
+        try {
+            startActivityForResult(i, requestCode);
+        } catch (ActivityNotFoundException ignored) {
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        // Overlay settings do not return a reliable result code.
+        if (requestCode == ENABLE_OVERLAY && !FloatService.running && Settings.canDrawOverlays(this)) {
+            startForegroundService(new Intent(this, FloatService.class));
+        }
     }
 
     private void requestNotifPerm() {
