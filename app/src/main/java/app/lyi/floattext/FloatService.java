@@ -337,7 +337,7 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
     private final class Drag implements View.OnTouchListener {
         private final String id;
         private float dx, dy;
-        private int sx, sy, width, height, slotAtDown;
+        private int sx, sy, width, height, slotAtDown, pointerId;
         private boolean down;
 
         Drag(String id) {
@@ -350,6 +350,7 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     down = true;
+                    pointerId = e.getPointerId(0);
                     width = W;
                     height = H;
                     slotAtDown = slot;
@@ -359,7 +360,8 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
                     dy = e.getRawY();
                     break;
                 case MotionEvent.ACTION_MOVE:
-                    if (!down) break;
+                    // The no-argument raw coordinates always refer to index zero.
+                    if (!down || e.getPointerId(0) != pointerId) break;
                     lp.x = clamp(sx + Math.round(e.getRawX() - dx), 0, W - v.getWidth());
                     lp.y = clamp(sy + Math.round(e.getRawY() - dy), 0, H - v.getHeight());
                     try {
@@ -372,8 +374,9 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
                     down = false;
                     schedule();
                     break;
+                case MotionEvent.ACTION_POINTER_UP:
                 case MotionEvent.ACTION_UP:
-                    if (!down) break;
+                    if (!down || e.getPointerId(e.getActionIndex()) != pointerId) break;
                     down = false;
                     if (W > 0 && H > 0 && (lp.x != sx || lp.y != sy)) {
                         Store.savePos(FloatService.this, id, slot, lp.x / (float) W, lp.y / (float) H);
