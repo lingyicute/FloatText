@@ -366,7 +366,12 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
         lastQuery = now - 3000;
         UsageEvents.Event e = new UsageEvents.Event();
         while (ev.getNextEvent(e)) {
-            if (e.getEventType() == UsageEvents.Event.MOVE_TO_FOREGROUND) r = e.getPackageName();
+            if (e.getEventType() == UsageEvents.Event.MOVE_TO_FOREGROUND) {
+                r = e.getPackageName();
+            } else if (e.getEventType() == UsageEvents.Event.MOVE_TO_BACKGROUND
+                    && r != null && r.equals(e.getPackageName())) {
+                r = "";
+            }
         }
         return r == null ? "" : r;
     }
