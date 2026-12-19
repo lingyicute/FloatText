@@ -16,10 +16,12 @@ import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.content.res.Configuration;
 import android.graphics.PixelFormat;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.Icon;
 import android.hardware.display.DisplayManager;
+import android.hardware.input.InputManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -39,6 +41,7 @@ import android.widget.TextView;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -205,12 +208,14 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
 
         List<Store.Item> items = Store.items(this);
         Set<String> keep = new HashSet<>();
+        Map<String, TextView> pending = new LinkedHashMap<>();
         int visIdx = 0;
         for (int i = 0; i < items.size(); i++) {
             Store.Item it = items.get(i);
             if (!allowed || it.text.isEmpty() || !it.fits(land, large)) continue;
             keep.add(it.id);
-            show(it, visIdx++, edit);
+            TextView v = prepare(it, visIdx++, edit);
+            if (v != null) pending.put(it.id, v);
         }
         for (Iterator<Map.Entry<String, TextView>> e = views.entrySet().iterator(); e.hasNext(); ) {
             Map.Entry<String, TextView> en = e.next();
@@ -221,19 +226,54 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
             }
             e.remove();
         }
+        if (!edit && Build.VERSION.SDK_INT >= 31 && !pending.isEmpty()) limitObscuringOpacity(pending);
+        for (Map.Entry<String, TextView> entry : pending.entrySet()) {
+            String id = entry.getKey();
+            TextView v = entry.getValue();
+            try {
+                if (views.containsKey(id)) {
+                    wm.updateViewLayout(v, v.getLayoutParams());
+                } else {
+                    wm.addView(v, v.getLayoutParams());
+                    views.put(id, v);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    @android.annotation.TargetApi(31)
+    private void limitObscuringOpacity(Map<String, TextView> pending) {
+        float limit = getSystemService(InputManager.class).getMaximumObscuringOpacityForTouch();
+        Map<TextView, Rect> bounds = new HashMap<>();
+        for (TextView v : pending.values()) {
+            WindowManager.LayoutParams lp = (WindowManager.LayoutParams) v.getLayoutParams();
+            bounds.put(v, new Rect(lp.x, lp.y, lp.x + v.getMeasuredWidth(), lp.y + v.getMeasuredHeight()));
+        }
+        for (TextView v : pending.values()) {
+            Rect rect = bounds.get(v);
+            int count = 1;
+            for (Rect other : bounds.values()) {
+                if (other != rect && Rect.intersects(rect, other)) count++;
+            }
+            // Android combines window alpha as 1 - product(1 - alpha). Allow for rounding.
+            WindowManager.LayoutParams lp = (WindowManager.LayoutParams) v.getLayoutParams();
+            lp.alpha = count == 1 ? limit
+                    : (float) (1 - Math.pow(1 - Math.max(0, limit - 0.001), 1.0 / count));
+        }
     }
 
     private int dp(int v) {
         return Math.round(v * density);
     }
 
-    private void show(Store.Item it, int idx, boolean edit) {
+    private TextView prepare(Store.Item it, int idx, boolean edit) {
         TextView tv = views.get(it.id);
         boolean add = tv == null;
         if (add) tv = new TextView(this);
         if (edit && tv.getTag() instanceof Drag drag && drag.down) {
             // A pending sync (e.g. another item's save) must not rewind an active drag.
-            if (drag.width == W && drag.height == H && drag.slotAtDown == slot) return;
+            if (drag.width == W && drag.height == H && drag.slotAtDown == slot) return null;
             drag.down = false;
         }
 
@@ -267,6 +307,7 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
                 WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 0, PixelFormat.TRANSLUCENT)
                 : (WindowManager.LayoutParams) tv.getLayoutParams();
+        if (edit) lp.alpha = 1f;
         // Locked: NOT_TOUCHABLE => taps pass through to the app below. Edit: touchable so it can be dragged.
         lp.flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
                 | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
@@ -285,15 +326,8 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
         float[] p = it.posFor(slot, idx);
         lp.x = clamp(Math.round(p[0] * W), 0, W - tv.getMeasuredWidth());
         lp.y = clamp(Math.round(p[1] * H), 0, H - tv.getMeasuredHeight());
-        try {
-            if (add) {
-                wm.addView(tv, lp);
-                views.put(it.id, tv);
-            } else {
-                wm.updateViewLayout(tv, lp);
-            }
-        } catch (Exception ignored) {
-        }
+        if (add) tv.setLayoutParams(lp);
+        return tv;
     }
 
     private static int clamp(int v, int lo, int hi) {
