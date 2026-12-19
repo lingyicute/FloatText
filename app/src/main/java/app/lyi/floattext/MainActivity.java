@@ -413,9 +413,9 @@ public class MainActivity extends Activity {
         pickingApps = true;
         new Thread(() -> {
             List<String[]> apps = new ArrayList<>();
+            Set<String> seen = new HashSet<>();
             try {
                 PackageManager pm = getPackageManager();
-                Set<String> seen = new HashSet<>();
                 // Home apps need not have a launcher icon of their own.
                 for (String category : new String[]{Intent.CATEGORY_LAUNCHER, Intent.CATEGORY_HOME}) {
                     Intent q = new Intent(Intent.ACTION_MAIN).addCategory(category);
@@ -432,6 +432,10 @@ public class MainActivity extends Activity {
                     pickingApps = false;
                     if (isFinishing() || isDestroyed()) return;
                     Set<String> sel = Store.wl(this);
+                    // Keep saved entries removable even after uninstall or loss of launcher visibility.
+                    for (String pkg : sel) {
+                        if (!seen.contains(pkg)) apps.add(new String[]{pkg, pkg});
+                    }
                     String[] names = new String[apps.size()];
                     boolean[] on = new boolean[apps.size()];
                     for (int i = 0; i < names.length; i++) {
