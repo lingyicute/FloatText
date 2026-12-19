@@ -415,11 +415,14 @@ public class MainActivity extends Activity {
             List<String[]> apps = new ArrayList<>();
             try {
                 PackageManager pm = getPackageManager();
-                Intent q = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
                 Set<String> seen = new HashSet<>();
-                for (ResolveInfo ri : pm.queryIntentActivities(q, 0)) {
-                    String pkg = ri.activityInfo.packageName;
-                    if (seen.add(pkg)) apps.add(new String[]{ri.loadLabel(pm).toString(), pkg});
+                // Home apps need not have a launcher icon of their own.
+                for (String category : new String[]{Intent.CATEGORY_LAUNCHER, Intent.CATEGORY_HOME}) {
+                    Intent q = new Intent(Intent.ACTION_MAIN).addCategory(category);
+                    for (ResolveInfo ri : pm.queryIntentActivities(q, 0)) {
+                        String pkg = ri.activityInfo.packageName;
+                        if (seen.add(pkg)) apps.add(new String[]{ri.loadLabel(pm).toString(), pkg});
+                    }
                 }
                 Collator col = Collator.getInstance();
                 col.setStrength(Collator.PRIMARY);
