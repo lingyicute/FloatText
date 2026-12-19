@@ -414,48 +414,59 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             List<String[]> apps = new ArrayList<>();
             Set<String> seen = new HashSet<>();
-            try {
-                PackageManager pm = getPackageManager();
-                // Home apps need not have a launcher icon of their own.
-                for (String category : new String[]{Intent.CATEGORY_LAUNCHER, Intent.CATEGORY_HOME}) {
-                    Intent q = new Intent(Intent.ACTION_MAIN).addCategory(category);
-                    for (ResolveInfo ri : pm.queryIntentActivities(q, 0)) {
-                        String pkg = ri.activityInfo.packageName;
-                        if (seen.add(pkg)) apps.add(new String[]{ri.loadLabel(pm).toString(), pkg});
-                    }
+            PackageManager pm = getPackageManager();
+            // Home apps need not have a launcher icon of their own.
+            for (String category : new String[]{Intent.CATEGORY_LAUNCHER, Intent.CATEGORY_HOME}) {
+                Intent q = new Intent(Intent.ACTION_MAIN).addCategory(category);
+                List<ResolveInfo> matches;
+                try {
+                    matches = pm.queryIntentActivities(q, 0);
+                } catch (RuntimeException unavailable) {
+                    continue;
                 }
-                Collator col = Collator.getInstance();
-                col.setStrength(Collator.PRIMARY);
-                Collections.sort(apps, (a, b) -> col.compare(a[0], b[0]));
-            } finally {
-                runOnUiThread(() -> {
-                    pickingApps = false;
-                    if (isFinishing() || isDestroyed()) return;
-                    Set<String> sel = Store.wl(this);
-                    // Keep saved entries removable even after uninstall or loss of launcher visibility.
-                    for (String pkg : sel) {
-                        if (!seen.contains(pkg)) apps.add(new String[]{pkg, pkg});
+                for (ResolveInfo ri : matches) {
+                    String pkg = ri.activityInfo.packageName;
+                    if (!seen.add(pkg)) continue;
+                    String label = pkg;
+                    try {
+                        CharSequence name = ri.loadLabel(pm);
+                        if (!TextUtils.isEmpty(name)) label = name.toString();
+                    } catch (RuntimeException unavailable) {
+                        // The app may have disappeared since the query.
                     }
-                    String[] names = new String[apps.size()];
-                    boolean[] on = new boolean[apps.size()];
-                    for (int i = 0; i < names.length; i++) {
-                        names[i] = apps.get(i)[0];
-                        on[i] = sel.contains(apps.get(i)[1]);
-                    }
-                    new AlertDialog.Builder(this)
-                            .setTitle(R.string.wl_title)
-                            .setMultiChoiceItems(names, on, (d, i, c) -> {
-                                if (c) sel.add(apps.get(i)[1]);
-                                else sel.remove(apps.get(i)[1]);
-                            })
-                            .setPositiveButton(R.string.ok, (d, i) -> {
-                                Store.setWl(this, sel);
-                                render();
-                            })
-                            .setNegativeButton(R.string.cancel, null)
-                            .show();
-                });
+                    apps.add(new String[]{label, pkg});
+                }
             }
+            Collator col = Collator.getInstance();
+            col.setStrength(Collator.PRIMARY);
+            Collections.sort(apps, (a, b) -> col.compare(a[0], b[0]));
+            runOnUiThread(() -> {
+                pickingApps = false;
+                if (isFinishing() || isDestroyed()) return;
+                Set<String> sel = Store.wl(this);
+                // Keep saved entries removable even after uninstall or loss of launcher visibility.
+                for (String pkg : sel) {
+                    if (!seen.contains(pkg)) apps.add(new String[]{pkg, pkg});
+                }
+                String[] names = new String[apps.size()];
+                boolean[] on = new boolean[apps.size()];
+                for (int i = 0; i < names.length; i++) {
+                    names[i] = apps.get(i)[0];
+                    on[i] = sel.contains(apps.get(i)[1]);
+                }
+                new AlertDialog.Builder(this)
+                        .setTitle(R.string.wl_title)
+                        .setMultiChoiceItems(names, on, (d, i, c) -> {
+                            if (c) sel.add(apps.get(i)[1]);
+                            else sel.remove(apps.get(i)[1]);
+                        })
+                        .setPositiveButton(R.string.ok, (d, i) -> {
+                            Store.setWl(this, sel);
+                            render();
+                        })
+                        .setNegativeButton(R.string.cancel, null)
+                        .show();
+            });
         }).start();
     }
 
