@@ -231,6 +231,11 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
         TextView tv = views.get(it.id);
         boolean add = tv == null;
         if (add) tv = new TextView(this);
+        if (edit && tv.getTag() instanceof Drag drag && drag.down) {
+            // A pending sync (e.g. another item's save) must not rewind an active drag.
+            if (drag.width == W && drag.height == H && drag.slotAtDown == slot) return;
+            drag.down = false;
+        }
 
         tv.setMaxWidth(W);
         tv.setText(it.text);
@@ -298,7 +303,7 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
     private final class Drag implements View.OnTouchListener {
         private final String id;
         private float dx, dy;
-        private int sx, sy;
+        private int sx, sy, width, height, slotAtDown;
         private boolean down;
 
         Drag(String id) {
@@ -311,6 +316,9 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     down = true;
+                    width = W;
+                    height = H;
+                    slotAtDown = slot;
                     sx = lp.x;
                     sy = lp.y;
                     dx = e.getRawX();
