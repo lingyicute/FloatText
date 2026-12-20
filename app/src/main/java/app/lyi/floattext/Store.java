@@ -80,7 +80,10 @@ final class Store {
         List<Item> l = new ArrayList<>();
         try {
             JSONArray a = new JSONArray(sp(c).getString("items", "[]"));
-            for (int i = 0; i < a.length(); i++) l.add(Item.of(a.getJSONObject(i)));
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                if (o != null) l.add(Item.of(o));
+            }
         } catch (Exception ignored) {
         }
         return l;
