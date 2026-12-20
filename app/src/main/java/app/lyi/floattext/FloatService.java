@@ -378,6 +378,11 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
                 case MotionEvent.ACTION_UP:
                     if (!down || e.getPointerId(e.getActionIndex()) != pointerId) break;
                     down = false;
+                    // With other pointers still down, palm rejection arrives as a cancelled pointer-up.
+                    if (Build.VERSION.SDK_INT >= 33 && (e.getFlags() & MotionEvent.FLAG_CANCELED) != 0) {
+                        schedule();
+                        break;
+                    }
                     if (width > 0 && height > 0 && (lp.x != sx || lp.y != sy)) {
                         // A display change may still be waiting for the delayed sync.
                         DisplayMetrics m = Store.real(FloatService.this);
