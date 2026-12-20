@@ -368,6 +368,10 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
             float rawY = Build.VERSION.SDK_INT >= 29 ? e.getRawY(i) : e.getRawY() + (e.getY(i) - e.getY());
             int x = clamp(sx + Math.round(rawX - dx), 0, W - v.getWidth());
             int y = clamp(sy + Math.round(rawY - dy), 0, H - v.getHeight());
+            place(v, lp, x, y);
+        }
+
+        private void place(View v, WindowManager.LayoutParams lp, int x, int y) {
             if (lp.x == x && lp.y == y) return;
             lp.x = x;
             lp.y = y;
@@ -396,16 +400,16 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
                     if (down) move(v, lp, e);
                     break;
                 case MotionEvent.ACTION_CANCEL:
-                    if (!down) break;
-                    down = false;
-                    schedule();
-                    break;
                 case MotionEvent.ACTION_POINTER_UP:
                 case MotionEvent.ACTION_UP:
-                    if (!down || e.getPointerId(e.getActionIndex()) != pointerId) break;
+                    if (!down) break;
+                    boolean cancel = e.getActionMasked() == MotionEvent.ACTION_CANCEL;
+                    if (!cancel && e.getPointerId(e.getActionIndex()) != pointerId) break;
                     down = false;
-                    // With other pointers still down, palm rejection arrives as a cancelled pointer-up.
-                    if (Build.VERSION.SDK_INT >= 33 && (e.getFlags() & MotionEvent.FLAG_CANCELED) != 0) {
+                    // Palm rejection can arrive as a cancelled pointer-up. A new drag may
+                    // start before the scheduled sync, so restore the origin immediately.
+                    if (cancel || (Build.VERSION.SDK_INT >= 33 && (e.getFlags() & MotionEvent.FLAG_CANCELED) != 0)) {
+                        place(v, lp, sx, sy);
                         schedule();
                         break;
                     }
