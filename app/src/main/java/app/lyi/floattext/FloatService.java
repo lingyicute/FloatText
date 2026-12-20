@@ -429,36 +429,40 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
         long now = System.currentTimeMillis();
         long start = Math.max(lastQuery, now - 86400000L);
         if (start >= now) start = now - 86400000L;
-        UsageEvents ev;
         try {
-            ev = u.queryEvents(start, now);
-        } catch (SecurityException denied) {
+            UsageEvents ev = u.queryEvents(start, now);
+            if (ev == null) return forgetForeground();
+            // Only an uninterrupted incremental query can reuse the previous package.
+            String r = start == lastQuery ? fg : "";
+            lastQuery = now - 3000;
+            UsageEvents.Event e = new UsageEvents.Event();
+            while (ev.getNextEvent(e)) {
+                if (e.getEventType() == UsageEvents.Event.MOVE_TO_FOREGROUND) {
+                    r = e.getPackageName();
+                } else if (e.getEventType() == UsageEvents.Event.MOVE_TO_BACKGROUND
+                        && r != null && r.equals(e.getPackageName())) {
+                    r = "";
+                }
+            }
+            return r == null ? "" : r;
+        } catch (RuntimeException unavailable) {
+            // Event data can also fail to unmarshal during iteration.
             return forgetForeground();
         }
-        if (ev == null) return forgetForeground();
-        // Only an uninterrupted incremental query can reuse the previous package.
-        String r = start == lastQuery ? fg : "";
-        lastQuery = now - 3000;
-        UsageEvents.Event e = new UsageEvents.Event();
-        while (ev.getNextEvent(e)) {
-            if (e.getEventType() == UsageEvents.Event.MOVE_TO_FOREGROUND) {
-                r = e.getPackageName();
-            } else if (e.getEventType() == UsageEvents.Event.MOVE_TO_BACKGROUND
-                    && r != null && r.equals(e.getPackageName())) {
-                r = "";
-            }
-        }
-        return r == null ? "" : r;
     }
 
     @SuppressWarnings("deprecation")
     static boolean hasUsage(Context c) {
-        AppOpsManager a = c.getSystemService(AppOpsManager.class);
-        if (a == null) return false;
-        int mode = Build.VERSION.SDK_INT >= 29
-                ? a.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), c.getPackageName())
-                : a.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), c.getPackageName());
-        return mode == AppOpsManager.MODE_ALLOWED;
+        try {
+            AppOpsManager a = c.getSystemService(AppOpsManager.class);
+            if (a == null) return false;
+            int mode = Build.VERSION.SDK_INT >= 29
+                    ? a.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), c.getPackageName())
+                    : a.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), c.getPackageName());
+            return mode == AppOpsManager.MODE_ALLOWED;
+        } catch (RuntimeException unavailable) {
+            return false;
+        }
     }
 
     // ---- notification ----
