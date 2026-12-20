@@ -65,7 +65,11 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
     private int W, H, slot;
     private float density = 1f;
 
-    private final Runnable syncTask = this::sync;
+    private boolean syncPending;
+    private final Runnable syncTask = () -> {
+        syncPending = false;
+        sync();
+    };
     private final Runnable poll = new Runnable() {
         @Override
         public void run() {
@@ -184,8 +188,8 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
     }
 
     private void schedule() {
-        h.removeCallbacks(syncTask);
-        h.postDelayed(syncTask, 80);
+        // Keep the first deadline even during continuous display changes.
+        if (!syncPending) syncPending = h.postDelayed(syncTask, 80);
     }
 
     // ---- overlay sync ----
