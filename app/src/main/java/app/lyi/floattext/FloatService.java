@@ -106,6 +106,10 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
     private void updatePoll() {
         h.removeCallbacks(poll);
         if (running && screenOn && Store.wlOn(this) && !Store.edit(this)) {
+            if (Store.wl(this).isEmpty()) {
+                fg = forgetForeground();
+                return;
+            }
             h.post(poll);
         }
     }
@@ -175,7 +179,7 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
     @Override
     public void onSharedPreferenceChanged(SharedPreferences p, String key) {
         if ("edit".equals(key)) startFg();
-        if ("edit".equals(key) || "wlOn".equals(key)) {
+        if ("edit".equals(key) || "wlOn".equals(key) || "wl".equals(key)) {
             updatePoll();
         }
         schedule();
