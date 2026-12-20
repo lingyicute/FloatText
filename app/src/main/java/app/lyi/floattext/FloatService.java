@@ -360,6 +360,23 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
             this.id = id;
         }
 
+        private void move(View v, WindowManager.LayoutParams lp, MotionEvent e) {
+            int i = e.findPointerIndex(pointerId);
+            if (i < 0) return;
+            // Before Android 10 only index zero has raw coordinates. Apply the local offset.
+            float rawX = Build.VERSION.SDK_INT >= 29 ? e.getRawX(i) : e.getRawX() + (e.getX(i) - e.getX());
+            float rawY = Build.VERSION.SDK_INT >= 29 ? e.getRawY(i) : e.getRawY() + (e.getY(i) - e.getY());
+            int x = clamp(sx + Math.round(rawX - dx), 0, W - v.getWidth());
+            int y = clamp(sy + Math.round(rawY - dy), 0, H - v.getHeight());
+            if (lp.x == x && lp.y == y) return;
+            lp.x = x;
+            lp.y = y;
+            try {
+                wm.updateViewLayout(v, lp);
+            } catch (Exception ignored) {
+            }
+        }
+
         @Override
         public boolean onTouch(View v, MotionEvent e) {
             WindowManager.LayoutParams lp = (WindowManager.LayoutParams) v.getLayoutParams();
@@ -376,17 +393,7 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
                     dy = e.getRawY();
                     break;
                 case MotionEvent.ACTION_MOVE:
-                    // The no-argument raw coordinates always refer to index zero.
-                    if (!down || e.getPointerId(0) != pointerId) break;
-                    int x = clamp(sx + Math.round(e.getRawX() - dx), 0, W - v.getWidth());
-                    int y = clamp(sy + Math.round(e.getRawY() - dy), 0, H - v.getHeight());
-                    if (lp.x == x && lp.y == y) break;
-                    lp.x = x;
-                    lp.y = y;
-                    try {
-                        wm.updateViewLayout(v, lp);
-                    } catch (Exception ignored) {
-                    }
+                    if (down) move(v, lp, e);
                     break;
                 case MotionEvent.ACTION_CANCEL:
                     if (!down) break;
@@ -402,6 +409,7 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
                         schedule();
                         break;
                     }
+                    move(v, lp, e);
                     if (width > 0 && height > 0 && (lp.x != sx || lp.y != sy)) {
                         // A display change may still be waiting for the delayed sync.
                         DisplayMetrics m = Store.real(FloatService.this);
