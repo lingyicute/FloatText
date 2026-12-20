@@ -158,13 +158,7 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
             unregisterReceiver(rx);
         } catch (Exception ignored) {
         }
-        for (TextView v : views.values()) {
-            try {
-                wm.removeView(v);
-            } catch (Exception ignored) {
-            }
-        }
-        views.clear();
+        clearViews();
         stopForeground(STOP_FOREGROUND_REMOVE);
         super.onDestroy();
     }
@@ -194,29 +188,43 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
 
     // ---- overlay sync ----
 
+    private void clearViews() {
+        for (TextView v : views.values()) {
+            try {
+                wm.removeView(v);
+            } catch (Exception ignored) {
+            }
+        }
+        views.clear();
+    }
+
     private void sync() {
         if (!Settings.canDrawOverlays(this)) {
             stopSelf();
             return;
         }
+        boolean edit = Store.edit(this);
+        boolean wlOn = Store.wlOn(this);
+        if (!edit && wlOn && !hasUsage(this)) fg = forgetForeground();
+        boolean allowed = edit || !wlOn || (!fg.isEmpty() && Store.wl(this).contains(fg));
+        if (!allowed) {
+            clearViews();
+            return;
+        }
+
         DisplayMetrics m = Store.real(this);
         W = m.widthPixels;
         H = m.heightPixels;
         density = m.density;
         slot = Store.slot(m);
         boolean land = Store.land(m), large = Store.large(m);
-        boolean edit = Store.edit(this);
-        boolean wlOn = Store.wlOn(this);
-        if (!edit && wlOn && !hasUsage(this)) fg = forgetForeground();
-        boolean allowed = edit || !wlOn || (!fg.isEmpty() && Store.wl(this).contains(fg));
-
         List<Store.Item> items = Store.items(this);
         Set<String> keep = new HashSet<>();
         Map<String, TextView> pending = new LinkedHashMap<>();
         int visIdx = 0;
         for (int i = 0; i < items.size(); i++) {
             Store.Item it = items.get(i);
-            if (!allowed || it.text.isEmpty() || !it.fits(land, large)) continue;
+            if (it.text.isEmpty() || !it.fits(land, large)) continue;
             keep.add(it.id);
             TextView v = prepare(it, visIdx++, edit);
             if (v != null) pending.put(it.id, v);
