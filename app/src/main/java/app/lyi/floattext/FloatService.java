@@ -378,8 +378,11 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
                 case MotionEvent.ACTION_MOVE:
                     // The no-argument raw coordinates always refer to index zero.
                     if (!down || e.getPointerId(0) != pointerId) break;
-                    lp.x = clamp(sx + Math.round(e.getRawX() - dx), 0, W - v.getWidth());
-                    lp.y = clamp(sy + Math.round(e.getRawY() - dy), 0, H - v.getHeight());
+                    int x = clamp(sx + Math.round(e.getRawX() - dx), 0, W - v.getWidth());
+                    int y = clamp(sy + Math.round(e.getRawY() - dy), 0, H - v.getHeight());
+                    if (lp.x == x && lp.y == y) break;
+                    lp.x = x;
+                    lp.y = y;
                     try {
                         wm.updateViewLayout(v, lp);
                     } catch (Exception ignored) {
