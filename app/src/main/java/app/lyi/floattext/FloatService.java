@@ -62,6 +62,7 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
     private String fg = "";
     private long lastQuery;
     private boolean screenOn = true;
+    private boolean foregroundReady;
     private int W, H, slot;
     private float density = 1f;
 
@@ -75,7 +76,9 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
         public void run() {
             if (!running || !screenOn || !Store.wlOn(FloatService.this) || Store.edit(FloatService.this)) return;
             String next = foreground();
-            if (!fg.equals(next)) {
+            boolean refresh = !fg.equals(next) || (!foregroundReady && !syncPending);
+            foregroundReady = true;
+            if (refresh) {
                 fg = next;
                 sync();
             }
@@ -94,6 +97,7 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
         public void onReceive(Context c, Intent i) {
             screenOn = Intent.ACTION_SCREEN_ON.equals(i.getAction());
             if (screenOn) schedule();
+            else if (Store.wlOn(c) && !Store.edit(c)) clearViews();
             updatePoll();
         }
     };
@@ -105,6 +109,8 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
 
     private void updatePoll() {
         h.removeCallbacks(poll);
+        // Keep the incremental query cursor, but wait for a fresh result before showing texts.
+        foregroundReady = false;
         if (running && screenOn && Store.wlOn(this) && !Store.edit(this)) {
             if (Store.wl(this).isEmpty()) {
                 fg = forgetForeground();
@@ -209,8 +215,8 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
         }
         boolean edit = Store.edit(this);
         boolean wlOn = Store.wlOn(this);
-        if (!edit && wlOn && !hasUsage(this)) fg = forgetForeground();
-        boolean allowed = edit || !wlOn || (!fg.isEmpty() && Store.wl(this).contains(fg));
+        if (!edit && wlOn && foregroundReady && !hasUsage(this)) fg = forgetForeground();
+        boolean allowed = edit || !wlOn || (foregroundReady && !fg.isEmpty() && Store.wl(this).contains(fg));
         if (!allowed) {
             clearViews();
             return;
