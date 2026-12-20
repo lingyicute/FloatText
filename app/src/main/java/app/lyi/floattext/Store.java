@@ -70,7 +70,15 @@ final class Store {
             it.screen = Math.max(0, Math.min(2, o.optInt("screen", 0)));
             it.bold = o.optBoolean("bold", false);
             JSONArray a = o.optJSONArray("pos");
-            if (a != null) for (int i = 0; i < 8 && i < a.length(); i++) it.pos[i] = (float) a.optDouble(i, -1);
+            if (a != null) {
+                for (int i = 0; i + 1 < Math.min(it.pos.length, a.length()); i += 2) {
+                    double x = a.optDouble(i, -1), y = a.optDouble(i + 1, -1);
+                    if (x >= 0 && x <= 1 && y >= 0 && y <= 1) {
+                        it.pos[i] = (float) x;
+                        it.pos[i + 1] = (float) y;
+                    }
+                }
+            }
             return it;
         }
 
