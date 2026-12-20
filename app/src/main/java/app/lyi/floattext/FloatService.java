@@ -148,8 +148,7 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
             return START_NOT_STICKY;
         }
         if (TOGGLE.equals(a)) Store.setEdit(this, !Store.edit(this));
-        startFg();
-        return START_STICKY;
+        return startFg() ? START_STICKY : START_NOT_STICKY;
     }
 
     @Override
@@ -488,12 +487,18 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
 
     // ---- notification ----
 
-    private void startFg() {
+    private boolean startFg() {
         Notification n = notif();
-        if (Build.VERSION.SDK_INT >= 34) {
-            startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
-        } else {
-            startForeground(1, n);
+        try {
+            if (Build.VERSION.SDK_INT >= 34) {
+                startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE);
+            } else {
+                startForeground(1, n);
+            }
+            return true;
+        } catch (IllegalStateException | SecurityException denied) {
+            stopSelf();
+            return false;
         }
     }
 
