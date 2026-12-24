@@ -337,6 +337,8 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
                 | (edit ? 0 : WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE);
         // LEFT (not START): coordinates are absolute screen pixels, must not mirror under RTL locales.
         lp.gravity = Gravity.TOP | Gravity.LEFT;
+        // Android 11+ otherwise offsets the origin by a navigation bar on the left edge.
+        if (Build.VERSION.SDK_INT >= 30) lp.setFitInsetsTypes(0);
         if (Build.VERSION.SDK_INT >= 28) {
             lp.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= 30
                     ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
