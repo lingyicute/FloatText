@@ -101,7 +101,7 @@ public class MainActivity extends Activity {
                         | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
                 ic.setSystemBarsAppearance(light ? m : 0, m);
             }
-        } else if (Build.VERSION.SDK_INT >= 27 && light) {
+        } else if (light) {
             View decor = getWindow().getDecorView();
             decor.setSystemUiVisibility(decor.getSystemUiVisibility() | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         }
