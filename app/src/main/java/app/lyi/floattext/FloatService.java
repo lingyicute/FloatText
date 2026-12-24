@@ -128,8 +128,7 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
         dm = getSystemService(DisplayManager.class);
         PowerManager pm = getSystemService(PowerManager.class);
         screenOn = pm == null || pm.isInteractive();
-        getSystemService(NotificationManager.class).createNotificationChannel(
-                new NotificationChannel("fg", getString(R.string.channel), NotificationManager.IMPORTANCE_LOW));
+        createChannel();
         Store.sp(this).registerOnSharedPreferenceChangeListener(this);
         if (dm != null) dm.registerDisplayListener(dl, h);
         IntentFilter f = new IntentFilter(Intent.ACTION_SCREEN_ON);
@@ -176,6 +175,7 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
         if (running) {
+            createChannel(); // Refreshes the name after a language change.
             startFg();
             schedule();
         }
@@ -493,6 +493,11 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
     }
 
     // ---- notification ----
+
+    private void createChannel() {
+        getSystemService(NotificationManager.class).createNotificationChannel(
+                new NotificationChannel("fg", getString(R.string.channel), NotificationManager.IMPORTANCE_LOW));
+    }
 
     private boolean startFg() {
         Notification n = notif();
