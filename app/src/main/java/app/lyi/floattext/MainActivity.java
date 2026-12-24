@@ -59,6 +59,7 @@ public class MainActivity extends Activity {
     private boolean started;
     private boolean selfEdit;
     private boolean pickingApps;
+    private boolean notifMissing;
     private static final int ENABLE_OVERLAY = 2;
 
     @Override
@@ -168,6 +169,9 @@ public class MainActivity extends Activity {
         boolean usage = FloatService.hasUsage(this);
         boolean notif = Build.VERSION.SDK_INT < 33
                 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+        // Android drops the service notification posted without permission, so post it again.
+        if (notif && notifMissing && FloatService.running) startOverlays();
+        notifMissing = !notif;
 
         TextView title = text(getString(R.string.app_name), 34, R.color.md_on_surface, true);
         title.setPadding(dp(4), dp(8), 0, 0);
