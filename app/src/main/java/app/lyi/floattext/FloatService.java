@@ -343,7 +343,12 @@ public class FloatService extends Service implements SharedPreferences.OnSharedP
                     : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         }
 
+        // WindowManager wraps WRAP_CONTENT windows at its preferred dialog width, so pass the
+        // measured size explicitly to keep the window identical to the bounds used below.
+        tv.requestLayout(); // A fixed-size TextView may otherwise reuse a stale measurement.
         tv.measure(0, 0);
+        lp.width = tv.getMeasuredWidth();
+        lp.height = tv.getMeasuredHeight();
         float[] p = it.posFor(slot, idx);
         lp.x = clamp(Math.round(p[0] * W), 0, W - tv.getMeasuredWidth());
         lp.y = clamp(Math.round(p[1] * H), 0, H - tv.getMeasuredHeight());
